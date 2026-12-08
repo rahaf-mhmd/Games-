@@ -1,4 +1,4 @@
-#ifndfn OBTACLES_H
+#ifndef OBTACLES_H
 #define OBTACLES_H
 #endif
 
