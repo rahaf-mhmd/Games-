@@ -1,11 +1,10 @@
 #include "BoardGame_Framework.h"
-#include "XO_Game.h"
 #include <iostream>
 #include <limits>
 #include <memory>
 
 void start_numerical_game();
-
+// void start_memory_game();
 int main() {
     while (true) {
         std::cout << "\n==============================\n"
@@ -20,10 +19,15 @@ int main() {
         if (!(std::cin >> choice)) {
             std::cin.clear();
             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+			std::cout << "Invalid input. Please enter a number.\n";
             continue;
         }
 
-        if (choice == 0) break;
+        if (choice == 0)
+        {
+            std::cout << "Thanks for playing!\n";
+            break;
+        }
 
         switch (choice) {
         case 1:
