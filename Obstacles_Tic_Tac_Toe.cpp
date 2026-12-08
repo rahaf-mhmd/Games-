@@ -34,18 +34,21 @@ bool ObstaclesBoard::update_board(const bgf::Move<char>& move)
                     v.push_back({i, j}); 
             }
         }
-        
-        std::random_device dev;
-        std::mt19937 rng(dev());
-        std::uniform_int_distribution<size_t> dist(0, v.size() - 1);
-        std::pair<int, int> j = v[dist(rng)]; 
-        board[j.first][j.second] = '#'; 
+
         if(v.size() > 1)
         {
-            std::pair<int, int> k = v[dist(rng)];
-            board[k.first][k.second] = '#'; 
+            std::random_device dev;
+            std::mt19937 rng(dev());
+            std::uniform_int_distribution<size_t> dist(0, v.size() - 1);
+            std::pair<int, int> j = v[dist(rng)]; 
+            board[j.first][j.second] = '#'; 
+            if(v.size() > 1)
+            {
+                std::pair<int, int> k = v[dist(rng)];
+                board[k.first][k.second] = '#'; 
+            }
         }
-            
+                
     }
 
     return true;
