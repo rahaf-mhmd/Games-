@@ -1,4 +1,4 @@
-#include "misere.h"
+#include "Misere Tic Tac Toe.h"
 #include <algorithm>
 #include <iostream>
 #include <limits>
