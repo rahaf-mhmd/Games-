@@ -1,5 +1,6 @@
 #include "Numerical_Tic_Tac_Toe.h"
 #include <iostream>
+#include <limits>
 #include <string>
 
 
@@ -39,29 +40,59 @@ bool NumBoard::is_draw(const bgf::Player<int>& p) const {
     return !is_win(p) && n_moves == 9;
 }
 
+std::vector<bgf::Move<int>> NumBoard::get_valid_moves(int symbol) const {
+    std::vector<bgf::Move<int>> moves;
+    bool odd_turn = (n_moves % 2 == 0);
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) {
+            if (board[r][c] != 0) continue;
+            for (int val = 1; val <= 9; ++val) {
+                if (used[val]) continue;
+                if ((odd_turn && val % 2 != 0) || (!odd_turn && val % 2 != 1)) continue;
+                if ((symbol == 1 && val % 2 != 1) || (symbol == 2 && val % 2 != 0)) continue;
+                moves.emplace_back(r, c, val);
+            }
+        }
+    }
+    return moves;
+}
+
 
 NumUI::NumUI() : bgf::ConsoleUI<int>(3) {}
 
 std::array<std::shared_ptr<bgf::Player<int>>, 2> NumUI::setup_players() {
-    std::string p1, p2;
-    std::cout << "Player 1 name: ";
-    std::cin >> p1;
-    std::cout << "Player 2 name: ";
-    std::cin >> p2;
+    auto create_player = [this](const std::string& label, int symbol)
+        -> std::shared_ptr<bgf::Player<int>> {
+        std::string name = prompt_player_name(label);
+        bgf::PlayerType type = prompt_player_type(label);
+        if (type == bgf::PlayerType::RANDOM)
+            return std::make_shared<bgf::RandomPlayer<int>>(name, symbol);
+        if (type == bgf::PlayerType::AI)
+            return std::make_shared<bgf::RandomPlayer<int>>(name, symbol);
+        return std::make_shared<bgf::Player<int>>(name, symbol, bgf::PlayerType::HUMAN);
+    };
 
     return {
-        std::make_shared<bgf::Player<int>>(p1, 1, bgf::PlayerType::HUMAN),
-        std::make_shared<bgf::Player<int>>(p2, 2, bgf::PlayerType::HUMAN)
+        create_player("Player 1 (odd numbers)", 1),
+        create_player("Player 2 (even numbers)", 2)
     };
 }
 
 std::optional<bgf::Move<int>> NumUI::get_human_move(const bgf::Player<int>& p) {
     int r, c, val;
-    std::cout << p.get_name() << " (row col num): ";
-    if (!(std::cin >> r >> c >> val)) {
+    const char* allowed = (p.get_symbol() == 1) ? "odd" : "even";
+    std::cout << p.get_name() << " (" << allowed
+              << " numbers) - enter row column number (0-2 0-2 1-9): ";
+
+    while (!(std::cin >> r >> c >> val) ||
+           r < 0 || r > 2 || c < 0 || c > 2 ||
+           val < 1 || val > 9 ||
+           ((p.get_symbol() == 1) ? (val % 2 == 0) : (val % 2 != 0))) {
         std::cin.clear();
-        std::cin.ignore(1000, '\n');
-        return std::nullopt;
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        std::cout << "Invalid input. Enter row, column, and an "
+                  << allowed << " number: ";
     }
+
     return bgf::Move<int>(r, c, val);
 }
