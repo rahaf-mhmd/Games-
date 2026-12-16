@@ -57,6 +57,9 @@ bool DiamondBoard::is_win(const bgf::Player<char>& player) const
     char s = player.get_symbol();
 
     // The shortest qualifying combination uses six marks when the lines intersect.
+    if (n_moves < 6)
+        return false;
+
     int counter{ 0 }; 
     for(int i{ 0 }; i < rows; ++i)
     {
@@ -145,7 +148,20 @@ bool DiamondBoard::is_win(const bgf::Player<char>& player) const
 
 bool DiamondBoard::is_draw(const bgf::Player<char>& player) const 
 {
-    return n_moves == 50 && !is_win(player);
+    int blank_cells = 0;
+    for (int i = 0; i < rows; ++i)
+    {
+        for (int j = 0; j < columns; ++j)
+        {
+            if (board[i][j] == BLANK)
+                ++blank_cells;
+        }
+    }
+
+    char other_symbol = (player.get_symbol() == 'X') ? 'O' : 'X';
+    bgf::Player<char> opponent_probe("Opponent", other_symbol, bgf::PlayerType::HUMAN);
+
+    return blank_cells == 0 && !is_win(player) && !is_win(opponent_probe);
 }
 
 std::unique_ptr<bgf::Board<char>> DiamondBoard::clone() const 
@@ -184,13 +200,15 @@ char DiamondMinimaxPlayer::opponent_symbol() const
 
 int DiamondMinimaxPlayer::minimax(bgf::Board<char>& sim_board, int depth, bool is_maximizing) const 
 {
+    constexpr int MAX_SEARCH_DEPTH = 3;
     bgf::Player<char> self_probe(this->name, this->symbol, bgf::PlayerType::AI);
     bgf::Player<char> opp_probe("Opponent", opponent_symbol(), bgf::PlayerType::HUMAN);
 
-    // Score wins higher when they occur sooner, and losses higher when delayed.
+    // Stop at terminal positions before applying the search depth limit.
     if (sim_board.is_win(self_probe)) return 50 - depth;
     if (sim_board.is_win(opp_probe)) return depth - 50;
     if (sim_board.is_draw(self_probe)) return 0;
+    if (depth >= MAX_SEARCH_DEPTH) return 0;
 
     if (is_maximizing) 
     {
@@ -221,13 +239,54 @@ std::optional<bgf::Move<char>> DiamondMinimaxPlayer::choose_move()
     const bgf::Board<char>* board = this->get_board_ptr();
     if (!board) return std::nullopt;
 
-    // Search a copy so evaluating candidate moves does not change the live game.
+    // Search a copy so evaluating moves does not change the live game.
     std::unique_ptr<bgf::Board<char>> sim_board = board->clone();
     if (!sim_board) return std::nullopt;
 
     std::vector<bgf::Move<char>> candidates = sim_board->get_valid_moves(this->symbol);
     if (candidates.empty()) return std::nullopt;
 
+    bgf::Player<char> self_probe(this->name, this->symbol, bgf::PlayerType::AI);
+    bgf::Player<char> opp_probe("Opponent", opponent_symbol(), bgf::PlayerType::HUMAN);
+
+    // Take an immediate winning move before considering other strategies.
+    for (const auto& move : candidates)
+    {
+        if (!sim_board->update_board(move))
+            continue;
+
+        bool wins_now = sim_board->is_win(self_probe);
+        sim_board->undo_move(move);
+
+        if (wins_now)
+            return move;
+    }
+
+    // Block the first cell where the opponent could win on their next move.
+    std::vector<bgf::Move<char>> opponent_moves =
+        sim_board->get_valid_moves(opponent_symbol());
+    for (const auto& opponent_move : opponent_moves)
+    {
+        if (!sim_board->update_board(opponent_move))
+            continue;
+
+        bool opponent_wins = sim_board->is_win(opp_probe);
+        sim_board->undo_move(opponent_move);
+
+        if (opponent_wins)
+        {
+            for (const auto& move : candidates)
+            {
+                if (move.get_x() == opponent_move.get_x() &&
+                    move.get_y() == opponent_move.get_y())
+                {
+                    return move;
+                }
+            }
+        }
+    }
+
+    // Use the existing minimax search when no immediate win or block is available.
     int best_score = std::numeric_limits<int>::min();
     std::optional<bgf::Move<char>> best_move = std::nullopt;
 
