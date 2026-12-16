@@ -20,7 +20,9 @@ bool InfinityBoard::update_board(const bgf::Move<char>& move) {
     if (move_history.size() > 6) {
         auto oldest = move_history.front();
         move_history.pop_front();
+        char removed_symbol = board[oldest.first][oldest.second];
         board[oldest.first][oldest.second] = '.';
+        removal_history.emplace_back(oldest.first, oldest.second, removed_symbol);
     }
 
     last_row = r;
@@ -62,6 +64,37 @@ std::vector<bgf::Move<char>> InfinityBoard::get_valid_moves(char s) const {
     return moves;
 }
 
+bool InfinityBoard::undo_move(const bgf::Move<char>& move) {
+    int r = move.get_x();
+    int c = move.get_y();
+    char s = move.get_symbol();
+    if (!in_bounds(r, c) || board[r][c] != s || move_history.empty())
+        return false;
+
+    if (!removal_history.empty()) {
+        auto [removed_r, removed_c, removed_symbol] = removal_history.back();
+        removal_history.pop_back();
+        board[removed_r][removed_c] = removed_symbol;
+        move_history.push_front({removed_r, removed_c});
+    }
+
+    board[r][c] = '.';
+    move_history.pop_back();
+    n_moves--;
+    if (move_history.empty()) {
+        last_row = -1;
+        last_col = -1;
+    } else {
+        last_row = move_history.back().first;
+        last_col = move_history.back().second;
+    }
+    return true;
+}
+
+std::unique_ptr<bgf::Board<char>> InfinityBoard::clone() const {
+    return std::make_unique<InfinityBoard>(*this);
+}
+
 InfinityRandomPlayer::InfinityRandomPlayer(const std::string& name, char symbol)
     : bgf::Player<char>(name, symbol, bgf::PlayerType::RANDOM) {}
 
@@ -84,8 +117,31 @@ std::optional<bgf::Move<char>> InfinitySmartPlayer::choose_move() {
     auto moves = b->get_valid_moves(this->symbol);
     if (moves.empty()) return std::nullopt;
 
-    const auto& matrix = b->get_board_matrix();
+    auto sim_board = b->clone();
+    bgf::Player<char> self_probe("AI", this->symbol, bgf::PlayerType::AI);
+    for (const auto& move : moves) {
+        if (!sim_board->update_board(move)) continue;
+        bool wins = sim_board->is_win(self_probe);
+        sim_board->undo_move(move);
+        if (wins) return move;
+    }
+
     char opponent = (this->symbol == 'X') ? 'O' : 'X';
+    bgf::Player<char> opp_probe("Opponent", opponent, bgf::PlayerType::HUMAN);
+    for (const auto& opp_move : sim_board->get_valid_moves(opponent)) {
+        if (!sim_board->update_board(opp_move)) continue;
+        bool wins = sim_board->is_win(opp_probe);
+        sim_board->undo_move(opp_move);
+        if (wins) {
+            for (const auto& move : moves) {
+                if (move.get_x() == opp_move.get_x() &&
+                    move.get_y() == opp_move.get_y())
+                    return move;
+            }
+        }
+    }
+
+    const auto& matrix = b->get_board_matrix();
     int bestScore = -100000;
     std::optional<bgf::Move<char>> best;
     const int dr[] = {0, 1, 1, 1};

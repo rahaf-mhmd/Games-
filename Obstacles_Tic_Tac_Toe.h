@@ -15,6 +15,7 @@ class ObstaclesBoard : public bgf::Board<char>
 {
     private:
     static constexpr char BLANK = ' ';
+    std::vector<std::pair<int, int>> last_obstacles;
     
     public:
     ObstaclesBoard();

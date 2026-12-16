@@ -152,7 +152,7 @@ int FourByFourAIPlayer::minimax(bgf::Board<char>& sim_board, int depth, bool is_
 
     if (sim_board.is_win(self_probe)) return 1000 - depth;
     if (sim_board.is_win(opp_probe)) return -1000 + depth;
-    if (sim_board.is_draw(self_probe) || depth >= 5) return evaluate(sim_board);
+    if (sim_board.is_draw(self_probe) || depth >= 4) return evaluate(sim_board);
 
     char mover = is_maximizing ? this->symbol : opponent_symbol();
     std::vector<bgf::Move<char>> moves = sim_board.get_valid_moves(mover);

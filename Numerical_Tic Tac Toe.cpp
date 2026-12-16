@@ -23,11 +23,36 @@ bool NumBoard::update_board(const bgf::Move<int>& m) {
 
     board[r][c] = val;
     used[val] = true;
+    move_history.push_back(val);
+    last_move_player = (val % 2 == 1) ? 1 : 2;
     n_moves++;
     return true;
 }
 
-bool NumBoard::is_win(const bgf::Player<int>&) const {
+bool NumBoard::undo_move(const bgf::Move<int>& m) {
+    int r = m.get_x();
+    int c = m.get_y();
+    int val = m.get_symbol();
+    if (!in_bounds(r, c) || board[r][c] != val || move_history.empty())
+        return false;
+
+    board[r][c] = 0;
+    used[val] = false;
+    move_history.pop_back();
+    n_moves--;
+    if (move_history.empty())
+        last_move_player = 0;
+    else {
+        int previous = move_history.back();
+        last_move_player = (previous % 2 == 1) ? 1 : 2;
+    }
+    return true;
+}
+
+bool NumBoard::is_win(const bgf::Player<int>& player) const {
+    if (last_move_player != player.get_symbol())
+        return false;
+
     for (int i = 0; i < 3; i++) {
         if (same15(board[i][0], board[i][1], board[i][2])) return true;
         if (same15(board[0][i], board[1][i], board[2][i])) return true;
@@ -48,13 +73,92 @@ std::vector<bgf::Move<int>> NumBoard::get_valid_moves(int symbol) const {
             if (board[r][c] != 0) continue;
             for (int val = 1; val <= 9; ++val) {
                 if (used[val]) continue;
-                if ((odd_turn && val % 2 != 0) || (!odd_turn && val % 2 != 1)) continue;
+                if ((odd_turn && val % 2 == 0) || (!odd_turn && val % 2 == 1)) continue;
                 if ((symbol == 1 && val % 2 != 1) || (symbol == 2 && val % 2 != 0)) continue;
                 moves.emplace_back(r, c, val);
             }
         }
     }
     return moves;
+}
+
+std::unique_ptr<bgf::Board<int>> NumBoard::clone() const {
+    return std::make_unique<NumBoard>(*this);
+}
+
+NumericalSmartPlayer::NumericalSmartPlayer(std::string name, int symbol)
+    : bgf::Player<int>(std::move(name), symbol, bgf::PlayerType::AI) {}
+
+int NumericalSmartPlayer::minimax(bgf::Board<int>& sim_board, int depth, bool is_maximizing) const {
+    bgf::Player<int> self_probe("AI", this->symbol, bgf::PlayerType::AI);
+    int opponent_symbol = (this->symbol == 1) ? 2 : 1;
+    bgf::Player<int> opp_probe("Opponent", opponent_symbol, bgf::PlayerType::HUMAN);
+
+    if (sim_board.is_win(self_probe)) return 100 - depth;
+    if (sim_board.is_win(opp_probe)) return depth - 100;
+    if (sim_board.is_draw(self_probe) || depth >= 5)
+        return 0;
+
+    int symbol = is_maximizing ? this->symbol : opponent_symbol;
+    auto moves = sim_board.get_valid_moves(symbol);
+    if (moves.empty()) return 0;
+
+    int best = is_maximizing ? std::numeric_limits<int>::min()
+                             : std::numeric_limits<int>::max();
+    for (const auto& move : moves) {
+        if (!sim_board.update_board(move)) continue;
+        int score = minimax(sim_board, depth + 1, !is_maximizing);
+        sim_board.undo_move(move);
+        best = is_maximizing ? std::max(best, score) : std::min(best, score);
+    }
+    return best;
+}
+
+std::optional<bgf::Move<int>> NumericalSmartPlayer::choose_move() {
+    const bgf::Board<int>* board = get_board_ptr();
+    if (!board) return std::nullopt;
+
+    auto sim_board = board->clone();
+    if (!sim_board) return std::nullopt;
+
+    auto moves = sim_board->get_valid_moves(this->symbol);
+    if (moves.empty()) return std::nullopt;
+
+    bgf::Player<int> self_probe("AI", this->symbol, bgf::PlayerType::AI);
+    for (const auto& move : moves) {
+        if (!sim_board->update_board(move)) continue;
+        bool wins = sim_board->is_win(self_probe);
+        sim_board->undo_move(move);
+        if (wins) return move;
+    }
+
+    int opponent_symbol = (this->symbol == 1) ? 2 : 1;
+    bgf::Player<int> opp_probe("Opponent", opponent_symbol, bgf::PlayerType::HUMAN);
+    for (const auto& opp_move : sim_board->get_valid_moves(opponent_symbol)) {
+        if (!sim_board->update_board(opp_move)) continue;
+        bool opp_wins = sim_board->is_win(opp_probe);
+        sim_board->undo_move(opp_move);
+        if (opp_wins) {
+            for (const auto& own_move : moves) {
+                if (own_move.get_x() == opp_move.get_x() &&
+                    own_move.get_y() == opp_move.get_y())
+                    return own_move;
+            }
+        }
+    }
+
+    int best = std::numeric_limits<int>::min();
+    std::optional<bgf::Move<int>> best_move;
+    for (const auto& move : moves) {
+        if (!sim_board->update_board(move)) continue;
+        int score = minimax(*sim_board, 1, false);
+        sim_board->undo_move(move);
+        if (score > best) {
+            best = score;
+            best_move = move;
+        }
+    }
+    return best_move;
 }
 
 
@@ -68,7 +172,7 @@ std::array<std::shared_ptr<bgf::Player<int>>, 2> NumUI::setup_players() {
         if (type == bgf::PlayerType::RANDOM)
             return std::make_shared<bgf::RandomPlayer<int>>(name, symbol);
         if (type == bgf::PlayerType::AI)
-            return std::make_shared<bgf::RandomPlayer<int>>(name, symbol);
+            return std::make_shared<NumericalSmartPlayer>(name, symbol);
         return std::make_shared<bgf::Player<int>>(name, symbol, bgf::PlayerType::HUMAN);
     };
 

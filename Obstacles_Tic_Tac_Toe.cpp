@@ -35,18 +35,15 @@ bool ObstaclesBoard::update_board(const bgf::Move<char>& move)
             }
         }
 
-        if(v.size() > 1)
+        if (v.size() >= 2)
         {
             std::random_device dev;
             std::mt19937 rng(dev());
-            std::uniform_int_distribution<size_t> dist(0, v.size() - 1);
-            std::pair<int, int> j = v[dist(rng)]; 
-            board[j.first][j.second] = '#'; 
-            if(v.size() > 1)
-            {
-                std::pair<int, int> k = v[dist(rng)];
-                board[k.first][k.second] = '#'; 
-            }
+            std::shuffle(v.begin(), v.end(), rng);
+            last_obstacles.push_back(v[0]);
+            last_obstacles.push_back(v[1]);
+            board[v[0].first][v[0].second] = '#';
+            board[v[1].first][v[1].second] = '#';
         }
                 
     }
@@ -59,13 +56,22 @@ bool ObstaclesBoard::undo_move(const bgf::Move<char>& move)
     int x = move.get_x();
     int y = move.get_y();
 
-    if (!in_bounds(x, y) || board[x][y] == BLANK) 
+    if (!in_bounds(x, y) || board[x][y] != move.get_symbol()) 
     {
         return false;
     }
 
     board[x][y] = BLANK;
     --n_moves;
+
+    if (n_moves % 2 == 1 && last_obstacles.size() >= 2) {
+        for (int i = 0; i < 2; ++i) {
+            auto obstacle = last_obstacles.back();
+            last_obstacles.pop_back();
+            if (board[obstacle.first][obstacle.second] == '#')
+                board[obstacle.first][obstacle.second] = BLANK;
+        }
+    }
     return true;
 }
 
@@ -157,6 +163,7 @@ int ObstaclesMinimaxPlayer::minimax(bgf::Board<char>& sim_board, int depth, bool
     if (sim_board.is_win(self_probe)) return 37 - depth;
     if (sim_board.is_win(opp_probe)) return depth - 37;
     if (sim_board.is_draw(self_probe)) return 0;
+    if (depth >= 3) return 0;
 
     if (is_maximizing) 
     {
@@ -228,7 +235,7 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> ObstaclesConsoleUI::setup_play
         case bgf::PlayerType::RANDOM:
             return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
         case bgf::PlayerType::AI:
-            return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+            return std::make_shared<ObstaclesMinimaxPlayer>(name, symbol);
         case bgf::PlayerType::HUMAN:
         default:
             return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);

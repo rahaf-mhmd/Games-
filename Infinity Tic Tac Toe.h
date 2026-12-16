@@ -2,11 +2,13 @@
 
 #include "BoardGame_Framework.h"
 #include <deque>
+#include <tuple>
 #include <vector>
 
 class InfinityBoard : public bgf::Board<char> {
 private:
     std::deque<std::pair<int, int>> move_history;
+    std::vector<std::tuple<int, int, char>> removal_history;
     int last_row = -1;
     int last_col = -1;
     bool has_three(char symbol) const;
@@ -17,6 +19,8 @@ public:
     bool is_win(const bgf::Player<char>& player) const override;
     bool is_draw(const bgf::Player<char>& player) const override;
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
+    bool undo_move(const bgf::Move<char>& move) override;
+    std::unique_ptr<bgf::Board<char>> clone() const override;
 };
 
 class InfinityRandomPlayer : public bgf::Player<char> {
