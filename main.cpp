@@ -1,4 +1,5 @@
 #include "BoardGame_Framework.h"
+#include "XO_Game.h"
 #include "Obstacles_Tic_Tac_Toe.h"
 #include "Misere Tic Tac Toe.h"
 #include "Diamond Tic Tac Toe.h"
@@ -12,6 +13,16 @@
 #include "Four in a row.h"
 #include <iostream>
 #include <limits>
+
+void play_xo() 
+{
+    auto ui = std::make_shared<XOConsoleUI>();
+    auto board = std::make_shared<XOBoard>();
+    auto players = ui->setup_players();
+
+    bgf::GameEngine<char> game(board, players, ui);
+    game.run();
+}
 
 void play_Obstacles()
 {
@@ -113,6 +124,7 @@ int main() {
         std::cout << "\n==============================\n"
             << "   FCAI Board Games Menu\n"
             << "==============================\n"
+            << "0. Classic XO Game\n"
             << "1. Obstacles Tic Tac Toe\n"
             << "2. Numerical Tic Tac Toe\n"
             << "3. Misere Tic Tac Toe\n"
@@ -137,6 +149,9 @@ int main() {
         if (choice == 0) break;
 
         switch (choice) {
+        case 0:
+            play_xo();
+            break; 
         case 1:
             play_Obstacles();
             break;
