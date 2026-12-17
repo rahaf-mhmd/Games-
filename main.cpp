@@ -136,7 +136,7 @@ int main() {
             << "9. Four in a row\n"
             << "10. SUS\n"
             << "11. Infinity Tic Tac Toe\n"
-            << "0. Exit\n"
+            << "12. Exit\n"
             << "Choose a game: ";
 
         int choice;
@@ -146,7 +146,7 @@ int main() {
             continue;
         }
 
-        if (choice == 0) break;
+        if (choice == 12) break;
 
         switch (choice) {
         case 0:
