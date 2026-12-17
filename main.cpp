@@ -8,6 +8,8 @@
 #include "Word Tic Tac Toe.h"
 #include "5x5 Tic Tac Toe.h"
 #include "Infinity Tic Tac Toe.h"
+#include "SUS_Game.h"
+#include "Four in a row.h"
 #include <iostream>
 #include <limits>
 
@@ -65,6 +67,26 @@ void play_Pyramid()
 {
     auto ui = std::make_shared<PyramidConsoleUI>();
     auto board = std::make_shared<PyramidBoard>();
+    auto players = ui->setup_players();
+
+    bgf::GameEngine<char> game(board, players, ui);
+    game.run();
+}
+
+void play_SUS()
+{
+    auto ui = std::make_shared<SUSConsoleUI>();
+    auto board = std::make_shared<SUSBoard>();
+    auto players = ui->setup_players();
+
+    bgf::GameEngine<char> game(board, players, ui);
+    game.run();
+}
+
+void play_Four_in_a_row()
+{
+    auto ui = std::make_shared<FourInRowUI>();
+    auto board = std::make_shared<FourInRowBoard>();
     auto players = ui->setup_players();
 
     bgf::GameEngine<char> game(board, players, ui);
@@ -139,6 +161,12 @@ int main() {
         case 8:
             play_FiveByFive();
             break;
+        case 9:
+            play_Four_in_a_row(); 
+            break; 
+        case 10:
+            play_SUS(); 
+            break; 
         case 11:
             play_Infinity();
             break;
